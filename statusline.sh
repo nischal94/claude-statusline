@@ -326,8 +326,24 @@ if [ -f "$settings_path" ]; then
     [ -n "$hooks_count" ] && [ "$hooks_count" -gt 0 ] 2>/dev/null && line1+="${sep}${yellow}${hooks_count} hooks${reset}"
 fi
 
+# ── Cache folder ────────────────────────────────────────
+# Per-user, never a shared temp folder: there another process could plant a
+# link and make this script overwrite the linked file.
+if [ -d "$HOME/Library/Caches" ]; then
+    cache_dir="$HOME/Library/Caches/claude-statusline"
+else
+    cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/claude-statusline"
+fi
+mkdir -p "$cache_dir"
+
+# Write a new file and rename it: a rename replaces a link instead of following it.
+write_cache() {
+    local tmp
+    tmp=$(mktemp "$cache_dir/tmp.XXXXXX") && printf '%s\n' "$2" > "$tmp" && mv -f "$tmp" "$1"
+}
+
 # MCP server count (cached for 5 minutes — claude mcp list checks health)
-mcp_cache_file="/tmp/claude/mcp-count-cache.txt"
+mcp_cache_file="$cache_dir/mcp-count.txt"
 mcp_count=""
 needs_mcp_refresh=true
 if [ -f "$mcp_cache_file" ]; then
@@ -337,7 +353,7 @@ if [ -f "$mcp_cache_file" ]; then
 fi
 if $needs_mcp_refresh; then
     mcp_count=$(claude mcp list 2>/dev/null | grep -c "✓\|✗\|!" || echo "0")
-    echo "$mcp_count" > "$mcp_cache_file"
+    write_cache "$mcp_cache_file" "$mcp_count"
 fi
 [ -n "$mcp_count" ] && [ "$mcp_count" -gt 0 ] 2>/dev/null && line1+="${sep}${yellow}${mcp_count} mcp${reset}"
 
@@ -387,9 +403,8 @@ get_oauth_token() {
 }
 
 # ── Fetch usage data (cached) ──────────────────────────
-cache_file="/tmp/claude/statusline-usage-cache.json"
+cache_file="$cache_dir/usage.json"
 cache_max_age=60
-mkdir -p /tmp/claude
 
 needs_refresh=true
 usage_data=""
@@ -416,7 +431,7 @@ if $needs_refresh; then
             "https://api.anthropic.com/api/oauth/usage" 2>/dev/null)
         if [ -n "$response" ] && echo "$response" | jq -e '.five_hour' >/dev/null 2>&1; then
             usage_data="$response"
-            echo "$response" > "$cache_file"
+            write_cache "$cache_file" "$response"
         fi
     fi
     if [ -z "$usage_data" ] && [ -f "$cache_file" ]; then
