@@ -3,17 +3,13 @@ name: PR Title Lint
 # Enforces Conventional Commits on PR titles. Prerequisite for any
 # auto-changelog / release-please setup — non-conventional titles silently
 # disappear from the changelog because the commit parser can't classify them.
-#
-# Uses pull_request_target so the action has write permission to set a status
-# check on the PR (safe — only reads the title, never checks out PR code).
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, synchronize, reopened]
 
 permissions:
   pull-requests: read
-  statuses: write
 
 jobs:
   lint:
