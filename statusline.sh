@@ -339,7 +339,10 @@ mkdir -p "$cache_dir"
 # Write a new file and rename it: a rename replaces a link instead of following it.
 write_cache() {
     local tmp
-    tmp=$(mktemp "$cache_dir/tmp.XXXXXX") && printf '%s\n' "$2" > "$tmp" && mv -f "$tmp" "$1"
+    tmp=$(mktemp "$cache_dir/tmp.XXXXXX") || return 1
+    printf '%s\n' "$2" > "$tmp" && mv -f "$tmp" "$1" && return 0
+    rm -f "$tmp"
+    return 1
 }
 
 # MCP server count (cached for 5 minutes — claude mcp list checks health)
